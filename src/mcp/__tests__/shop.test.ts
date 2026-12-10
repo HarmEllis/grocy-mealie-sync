@@ -35,7 +35,10 @@ it('exposes every Shop UI action as a discoverable MCP tool', async () => {
       'shop.overview', 'shop.products.list', 'shop.mappings.list', 'shop.mappings.save', 'shop.mappings.update', 'shop.mappings.delete', 'shop.targets.search',
       'shop.suggestions.decide', 'shop.suggestions.accept_bulk', 'shop.searches.retry', 'shop.lists.sync', 'shop.lists.fallback', 'shop.receipts.pull', 'shop.receipts.history', 'shop.mappings.preview',
       'shop.lines.resolve', 'shop.review.resolve', 'shop.effects.resolve', 'shop.discrepancies.resolve',
+      'shop.lists.check', 'shop.mappings.options', 'shop.mappings.choose',
     ]));
+    // A list check refreshes and may write the retailer list, so it is not read-only.
+    expect(tools.find(t => t.name === 'shop.lists.check')?.annotations?.readOnlyHint).toBe(false);
     expect(tools.find(t => t.name === 'plugins.revoke')?.annotations?.destructiveHint).toBe(true);
     expect(tools.find(t => t.name === 'shop.overview')?.annotations?.readOnlyHint).toBe(true);
     expect(tools.find(t => t.name === 'shop.products.list')?.inputSchema.properties).toHaveProperty('source');
@@ -113,12 +116,17 @@ it('imports reference receipts and configures their products using the same MCP/
     const result = await connection.client.callTool({ name: 'shop.receipts.history', arguments: { installationId: id, limit: 5 } });
     expect(result.isError).not.toBe(true);
     expect(data(result)).toMatchObject({ imported: 1, referenceOnly: true });
-    const overview = data(await connection.client.callTool({ name: 'shop.overview', arguments: {} }));
+    const overview = data(await connection.client.callTool({ name: 'shop.overview', arguments: { detail: 'full' } }));
     expect(overview.receipts).toEqual(expect.arrayContaining([expect.objectContaining({ referenceOnly: true, status: 'reference_only', lines: expect.arrayContaining([expect.objectContaining({ retailerProductId: 'chicken', quantity: 2 })]) })]));
+    // The default summary keeps the receipt but not its lines.
+    const summary = data(await connection.client.callTool({ name: 'shop.overview', arguments: {} }));
+    expect(summary).toMatchObject({ detail: 'summary', receiptCount: 1 });
+    expect(summary.receipts).toEqual([expect.objectContaining({ status: 'reference_only', lineCount: 1, lineStatuses: expect.any(Object) })]);
+    expect((summary.receipts as Array<Record<string, unknown>>)[0]).not.toHaveProperty('lines');
     const saved = await connection.client.callTool({ name: 'shop.mappings.save', arguments: { providerId: 'demo', retailerProductId: 'chicken', targetKind: 'mealie_food', targetId: 'food', targetName: 'Chicken', baseUnitId: null, packageBaseAmount: 1, confirm: true } });
     expect(saved.isError).not.toBe(true);
     expect(db.select().from(receipts).all()[0].status).toBe('reference_only');
-    const updated = data(await connection.client.callTool({ name: 'shop.overview', arguments: {} }));
+    const updated = data(await connection.client.callTool({ name: 'shop.overview', arguments: { detail: 'full' } }));
     expect(updated.receipts).toEqual(expect.arrayContaining([expect.objectContaining({ lines: expect.arrayContaining([expect.objectContaining({ mapping: expect.objectContaining({ targetName: 'Chicken', confirmed: true }) })]) })]));
   } finally { await connection.close(); }
 });

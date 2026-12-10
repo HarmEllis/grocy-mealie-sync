@@ -53,7 +53,7 @@ describe('assist MCP profile', () => {
   it('lists exactly the assist tools plus the two meta tools, without resources or prompts', async () => {
     const { tools } = await session.client.listTools();
     expect(tools.map(tool => tool.name).sort()).toEqual([...ASSIST_TOOL_NAMES, TOOLS_SEARCH, TOOLS_CALL].sort());
-    expect(ASSIST_TOOL_NAMES).toHaveLength(15);
+    expect(ASSIST_TOOL_NAMES).toHaveLength(18);
     expect(session.client.getServerCapabilities()?.resources).toBeUndefined();
     expect(session.client.getServerCapabilities()?.prompts).toBeUndefined();
   });
@@ -63,19 +63,21 @@ describe('assist MCP profile', () => {
     expect(tools.find(tool => tool.name === 'shopping.add_item')?.description).toContain('Put a product on the shopping list');
   });
 
-  it('finds hidden tools with their input schema', async () => {
-    const result = await session.client.callTool({ name: TOOLS_SEARCH, arguments: { query: 'storage locations', limit: 3 } });
-    const data = (result.structuredContent as { data: { tools: Array<{ name: string; inputSchema: { type: string } }> } }).data;
-    expect(data.tools.map(tool => tool.name)).toContain('catalog.list_locations');
-    expect(data.tools.length).toBeLessThanOrEqual(3);
-    expect(data.tools[0]?.inputSchema.type).toBe('object');
+  it('finds hidden tools with their argument names but without full schemas', async () => {
+    const result = await session.client.callTool({ name: TOOLS_SEARCH, arguments: { query: 'storage locations update' } });
+    const data = (result.structuredContent as { data: { tools: Array<{ name: string; arguments: string[]; inputSchema?: unknown }> } }).data;
+    expect(data.tools.map(tool => tool.name)).toContain('catalog.update_location');
+    expect(data.tools.length).toBeLessThanOrEqual(5);
+    expect(data.tools.find(tool => tool.name === 'catalog.update_location')?.arguments).toEqual(['locationId', 'name?', 'description?']);
+    expect(data.tools.every(tool => tool.inputSchema === undefined)).toBe(true);
     expect(data.tools.filter(tool => ASSIST_TOOL_NAMES.includes(tool.name))).toEqual([]);
   });
 
-  it('ranks an exact tool name first', async () => {
+  it('ranks an exact tool name first and returns its full input schema', async () => {
     const result = await session.client.callTool({ name: TOOLS_SEARCH, arguments: { query: 'units.list_catalog', limit: 1 } });
-    const data = (result.structuredContent as { data: { tools: Array<{ name: string }> } }).data;
+    const data = (result.structuredContent as { data: { tools: Array<{ name: string; inputSchema?: { type: string } }> } }).data;
     expect(data.tools.map(tool => tool.name)).toEqual(['units.list_catalog']);
+    expect(data.tools[0]?.inputSchema?.type).toBe('object');
   });
 
   it('returns no matches for unrelated keywords', async () => {
@@ -115,7 +117,9 @@ describe('assist MCP profile', () => {
     const full = await connect('full');
     try {
       const direct = await full.client.callTool({ name: 'catalog.create_location', arguments: { name: '' } });
-      expect(textOf(result)).toBe(textOf(direct));
+      // Same text as a direct call, plus a pointer to the full schema.
+      expect(textOf(result).startsWith(textOf(direct).trimEnd())).toBe(true);
+      expect(textOf(result)).toContain(`with ${TOOLS_SEARCH} to read its full inputSchema`);
     } finally {
       await full.close();
     }

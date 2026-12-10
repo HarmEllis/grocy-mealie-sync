@@ -1,11 +1,17 @@
 import { listOpenDemand } from './demand-observer';
 import { loadUnitContext } from './context';
 import { getRetailerProduct } from './retailer-catalog';
-import { derivePackageBaseAmount, mealieQuantityToGrocyStock, suggestPackageUnit, type TargetKind } from './units';
+import { derivePackageBaseAmount, mealieQuantityToGrocyStock, suggestPackageUnit, type TargetKind, type UnitContext } from './units';
+
+type MappingPreviewInput = { providerId: string; retailerProductId: string; targetKind: TargetKind; targetId: string; baseUnitId?: string | null };
 
 /** Shared UI/MCP explanation of package amounts and existing unit conversion paths. */
-export async function mappingPreview(input: { providerId: string; retailerProductId: string; targetKind: TargetKind; targetId: string; baseUnitId?: string | null }) {
-  const ctx = await loadUnitContext();
+export async function mappingPreview(input: MappingPreviewInput) {
+  return mappingPreviewWithContext(await loadUnitContext(), input);
+}
+
+/** `mappingPreview` with an already loaded unit context, for callers that preview several products. */
+export function mappingPreviewWithContext(ctx: UnitContext, input: MappingPreviewInput) {
   const product = getRetailerProduct(input.providerId, input.retailerProductId);
   const target = input.targetKind === 'grocy_product' ? ctx.grocyProducts.get(Number(input.targetId)) : null;
   const suggestedBaseUnit = input.targetKind === 'mealie_food' && product ? suggestPackageUnit(product, ctx.mealieUnits.values()) : null;

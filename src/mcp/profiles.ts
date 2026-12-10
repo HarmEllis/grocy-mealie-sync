@@ -38,13 +38,16 @@ export const ASSIST_TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   'products.get_overview': 'Show everything about one product: stock, units, Grocy and Mealie details and whether they are linked.',
   'products.check_duplicates': 'Before adding a new product, check whether it already exists under a similar name.',
   'products.create_in_both': 'Add a brand-new product to both Grocy and Mealie and link them. Run products.check_duplicates first.',
+  'shop.lists.check': 'Check whether everything on the shopping list is on the store (retailer) shopping list, for example right before going shopping. Updates the store list first. ready true means every item is on it; otherwise tell the user which items are missing and why. For items with status not_mapped, offer to pick a store product with shop.mappings.options.',
+  'shop.mappings.options': 'Find up to three store products for one shopping list item that has no store product yet. Read each option to the user with its name and amountText, then let the user pick one.',
+  'shop.mappings.choose': 'Link the store product the user picked to the shopping list item and put it on the store list. Pass retailerProductId and optionKey from shop.mappings.options and the agreed amount as packageBaseAmount. Then tell the user the listStatus.',
   'mappings.suggest_products': 'Suggest which Grocy product each unlinked Mealie ingredient (food) should be linked to.',
   'mappings.upsert_product': 'Link a Mealie ingredient (mealieFoodId) to a Grocy product (grocyProductId), or change an existing link. This also renames the Grocy product to the Mealie name: confirm that with the user first. Leaving grocyUnitId out keeps the current unit only when both the Mealie ingredient and the Grocy product stay the same; otherwise tell the user the unit link is reset.',
 };
 
 export const ASSIST_TOOL_NAMES: readonly string[] = Object.keys(ASSIST_TOOL_DESCRIPTIONS);
 
-const SEARCH_LIMIT_DEFAULT = 8;
+const SEARCH_LIMIT_DEFAULT = 5;
 const SEARCH_LIMIT_MAX = 20;
 
 /**
@@ -73,25 +76,40 @@ function words(text: string): string[] {
   return text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean);
 }
 
-/** Rank hidden tools by how many query words appear in their name or description. */
+/** Argument names, optional ones suffixed with `?`. */
+function argumentNames(schema: Record<string, unknown>): string[] {
+  const required = new Set(Array.isArray(schema.required) ? schema.required as string[] : []);
+  return Object.keys((schema.properties ?? {}) as Record<string, unknown>).map(key => required.has(key) ? key : `${key}?`);
+}
+
+/**
+ * Rank hidden tools by how many query words appear in their name or
+ * description. Results list argument names only, to keep the answer small for
+ * local models; an exact tool name also returns its full inputSchema.
+ */
 export function searchTools(hidden: Map<string, RegisteredTool>, query: string, limit: number) {
   const terms = [...new Set(words(query))];
+  const wanted = query.trim().toLowerCase();
   return [...hidden.entries()]
     .map(([name, tool]) => {
       const haystack = `${name} ${tool.title ?? ''} ${tool.description ?? ''}`.toLowerCase();
       // An exact tool name always ranks first.
-      const exact = name.toLowerCase() === query.trim().toLowerCase() ? terms.length + 1 : 0;
+      const exact = name.toLowerCase() === wanted ? terms.length + 1 : 0;
       return { name, tool, score: exact + terms.filter(term => haystack.includes(term)).length };
     })
     .filter(match => match.score > 0)
     .sort((a, b) => b.score - a.score || a.name.localeCompare(b.name))
     .slice(0, limit)
-    .map(({ name, tool }) => ({
-      name,
-      description: tool.description ?? '',
-      ...(tool.annotations ? { annotations: tool.annotations } : {}),
-      inputSchema: inputJsonSchema(tool),
-    }));
+    .map(({ name, tool }) => {
+      const schema = inputJsonSchema(tool);
+      return {
+        name,
+        description: tool.description ?? '',
+        ...(tool.annotations ? { annotations: tool.annotations } : {}),
+        arguments: argumentNames(schema),
+        ...(name.toLowerCase() === wanted ? { inputSchema: schema } : {}),
+      };
+    });
 }
 
 /**
@@ -111,7 +129,8 @@ async function callHiddenTool(
     const parsed = await safeParseAsync(schema, args ?? {});
     if (!parsed.success) {
       throw new McpError(ErrorCode.InvalidParams,
-        `Input validation error: Invalid arguments for tool ${name}: ${getParseErrorMessage(parsed.error)}`);
+        `Input validation error: Invalid arguments for tool ${name}: ${getParseErrorMessage(parsed.error)} `
+        + `Search "${name}" with ${TOOLS_SEARCH} to read its full inputSchema.`);
     }
     parsedArgs = parsed.data;
   }
@@ -164,7 +183,7 @@ export function applyAssistProfile(server: McpServer, tools: Map<string, Registe
       const matches = searchTools(hidden, query, limit);
       const result = createOkResult(
         matches.length
-          ? `Found ${matches.length} tool(s). Run one with ${TOOLS_CALL}, passing arguments that match its inputSchema.`
+          ? `Found ${matches.length} tool(s). Run one with ${TOOLS_CALL}. Arguments ending in ? are optional; search the exact tool name to read its full inputSchema.`
           : 'No tools matched. Try other English keywords.',
         { count: matches.length, tools: matches },
       );
@@ -176,7 +195,7 @@ export function applyAssistProfile(server: McpServer, tools: Map<string, Registe
     TOOLS_CALL,
     {
       title: 'Run Other Tool',
-      description: `Run a tool found with ${TOOLS_SEARCH}. Pass its name and an arguments object that matches the inputSchema ${TOOLS_SEARCH} returned.`,
+      description: `Run a tool found with ${TOOLS_SEARCH}. Pass its name and an arguments object with the arguments ${TOOLS_SEARCH} listed.`,
       inputSchema: {
         name: z.string().trim().min(1).max(100).describe(`Tool name from ${TOOLS_SEARCH}, for example "catalog.list_locations".`),
         arguments: z.record(z.string(), z.unknown()).optional().describe('Arguments for that tool. Omit or pass {} when it needs none.'),

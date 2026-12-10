@@ -253,7 +253,7 @@ The endpoint path selects a tool profile. A session keeps the profile it was ini
 | Endpoint | Profile | Surface |
 |---|---|---|
 | `/api/mcp` | `full` | every tool, resource and prompt, for clients such as Claude Code and Codex |
-| `/api/mcp/assist` | `assist` | 15 daily-use tools plus `tools.search` and `tools.call`; no resources or prompts |
+| `/api/mcp/assist` | `assist` | 18 daily-use tools plus `tools.search` and `tools.call`; no resources or prompts |
 
 The `assist` profile is for voice and chat assistants on local models, such as a Home Assistant Assist pipeline. It exposes these tools directly, with descriptions written for spoken requests:
 
@@ -261,11 +261,22 @@ The `assist` profile is for voice and chat assistants on local models, such as a
 - stock: `inventory.get_stock`, `inventory.add_stock`, `inventory.consume_stock`, `inventory.list_low_stock`
 - products: `products.search`, `products.get_overview`, `products.check_duplicates`, `products.create_in_both`
 - linking: `mappings.suggest_products`, `mappings.upsert_product`
+- retailer list: `shop.lists.check`, `shop.mappings.options`, `shop.mappings.choose`
 
 Every other tool stays reachable through two meta tools:
 
-- `tools.search` (`query`, optional `limit`) returns matching hidden tools with their name, description, annotations and JSON input schema. A query that equals a tool name exactly ranks that tool first; the rest are ranked by how many query words occur in the name, title or description.
-- `tools.call` (`name`, optional `arguments` object) runs a hidden tool with the same input validation, error text, handler, history recording and output validation as a direct call on `/api/mcp`. Tools that the profile exposes directly, and unknown names, return an error.
+- `tools.search` (`query`, optional `limit`, default 5) returns matching hidden tools with their name, description, annotations and argument names (optional ones end in `?`). A query that equals a tool name exactly ranks that tool first and also returns its full JSON input schema; the rest are ranked by how many query words occur in the name, title or description. Leaving the schemas out keeps each result a few kilobytes for local models.
+- `tools.call` (`name`, optional `arguments` object) runs a hidden tool with the same input validation, handler, history recording and output validation as a direct call on `/api/mcp`. A validation error has the same text as a direct call, followed by a hint to search the exact tool name for its full input schema. Tools that the profile exposes directly, and unknown names, return an error.
+
+### Retailer list check
+
+These shop tools exist in both profiles:
+
+- `shop.lists.check` (optional `refresh`, default true, and `installationId`) answers whether every open shopping list item is on the retailer list. A refresh first observes Mealie and synchronizes the retailer list, as the next scheduler run would; the list write is skipped when the Mealie step did not complete. `ready` is true only after a completed refresh, when the pinned retailer list was read live and every item is on it: a product on the line the app owns with the exported packages on top of the household's own units, or a replacement note with the current text (also when the household wrote it). The check reflects the moment it ran; a mapping or setting changed during the request shows up at the next check. Every other item has status `pending`, `not_mapped` or `needs_attention` with a reason and hint.
+- `shop.mappings.options` (`mealieItemId`, optional `query`, `installationId`) offers up to three retailer products for an item: still sold, not mapped to another ingredient, pending suggestions first. Each option has the package amount in the target's base unit (per kilogram sold for products sold by weight), an estimate of the packages for that item and an `optionKey`.
+- `shop.mappings.choose` (`mealieItemId`, `retailerProductId`, `optionKey`, `packageBaseAmount`; `installationId` when more than one retailer list is synchronized) saves the pick as the confirmed preferred product with the regular mapping validation, refuses when the `optionKey` no longer matches (the item, unit, package data, amount or preferred product changed) or when the amount differs from the one offered, then runs the list check and returns the item's list status.
+
+`shop.overview` returns a summary by default: receipts without lines, effects and discrepancies without payload or evidence, and every list capped with its total in `<name>Count` (receipts and recent checks count within the 50 most recent). Pass `detail: "full"` for everything; that response can exceed 500 KB.
 
 ### Schema compatibility
 

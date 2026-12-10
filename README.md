@@ -510,9 +510,11 @@ local model, use the smaller `assist` endpoint instead:
 http://localhost:3000/api/mcp/assist
 ```
 
-It exposes 15 daily-use tools for the shopping list, stock, new products and
-Grocy-Mealie linking, plus `tools.search` and `tools.call` to reach every other
-tool. That keeps the prompt small (about 2,500 tokens instead of about 17,000)
+It exposes 18 daily-use tools for the shopping list, stock, new products,
+Grocy-Mealie linking and the retailer list check, plus `tools.search` and
+`tools.call` to reach every other tool. Ask it, for example, whether everything
+is on the retailer list before you go shopping; for an item without a retailer
+product it offers three products to pick from. That keeps the prompt small (about 2,500 tokens instead of about 17,000)
 and improves tool selection. `/api/mcp` keeps the full set. See
 [`docs/MCP-SPEC.md`](docs/MCP-SPEC.md#profiles) for the details.
 
