@@ -2,7 +2,7 @@ import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { z } from 'zod';
 import type { ProductMcpServices } from '../contracts';
 import { createJsonTextContent, createOkResult, createSkippedResult, formatCountMessage } from '../helpers';
-import { productRefSchema, verifiedGrocyUnitIdSchema } from '../schemas';
+import { positiveIntSchema, productRefSchema, verifiedGrocyUnitIdSchema } from '../schemas';
 
 export function registerProductTools(server: McpServer, services: ProductMcpServices) {
   server.registerTool(
@@ -15,8 +15,8 @@ export function registerProductTools(server: McpServer, services: ProductMcpServ
         stockGt: z.number().min(0).optional().describe('Only products with current stock greater than this value.'),
         hasMinStock: z.boolean().optional().describe('Only products with a minimum stock amount greater than 0.'),
         belowMinimum: z.boolean().optional().describe('Only products below their minimum stock level.'),
-        locationId: z.number().int().positive().optional().describe('Only products in a specific Grocy location.'),
-        productGroupId: z.number().int().positive().optional().describe('Only products in a specific Grocy product group.'),
+        locationId: positiveIntSchema().optional().describe('Only products in a specific Grocy location.'),
+        productGroupId: positiveIntSchema().optional().describe('Only products in a specific Grocy product group.'),
         noOwnStock: z.boolean().optional().describe('Only products marked as not tracking own stock.'),
         shouldNotBeFrozen: z.boolean().optional().describe('Only products that should not be frozen.'),
       },
@@ -120,10 +120,10 @@ export function registerProductTools(server: McpServer, services: ProductMcpServ
         thawedShelfLifeDays: z.number().int().min(0).nullable().optional(),
         bestBeforeType: z.enum(['best_before', 'expiration']).optional(),
         allowFreezing: z.boolean().optional(),
-        productGroupId: z.number().int().positive().nullable().optional(),
-        locationId: z.number().int().positive().nullable().optional(),
+        productGroupId: positiveIntSchema().nullable().optional(),
+        locationId: positiveIntSchema().nullable().optional(),
         moveOnOpen: z.boolean().optional(),
-        defaultConsumeLocationId: z.number().int().positive().nullable().optional(),
+        defaultConsumeLocationId: positiveIntSchema().nullable().optional(),
       },
     },
     async (params) => {
@@ -145,7 +145,7 @@ export function registerProductTools(server: McpServer, services: ProductMcpServ
       inputSchema: {
         name: z.string().trim().min(1),
         grocyUnitId: verifiedGrocyUnitIdSchema,
-        locationId: z.number().int().positive().nullable().optional(),
+        locationId: positiveIntSchema().nullable().optional(),
         minStockAmount: z.number().min(0).optional(),
         mealiePluralName: z.string().trim().min(1).nullable().optional(),
         mealieAliases: z.array(z.string().trim().min(1)).optional(),
@@ -183,7 +183,7 @@ export function registerProductTools(server: McpServer, services: ProductMcpServ
       inputSchema: {
         name: z.string().trim().min(1),
         grocyUnitId: verifiedGrocyUnitIdSchema,
-        locationId: z.number().int().positive().nullable().optional(),
+        locationId: positiveIntSchema().nullable().optional(),
         minStockAmount: z.number().min(0).optional(),
       },
     },
@@ -302,8 +302,8 @@ export function registerProductTools(server: McpServer, services: ProductMcpServ
       description: 'Update the purchase and/or stock unit of a Grocy product. Use units.list_catalog first to find verified unit IDs.',
       inputSchema: {
         productRef: productRefSchema,
-        grocyUnitIdPurchase: z.number().int().positive().optional().describe('Verified Grocy unit id for purchases.'),
-        grocyUnitIdStock: z.number().int().positive().optional().describe('Verified Grocy unit id for stock.'),
+        grocyUnitIdPurchase: positiveIntSchema().optional().describe('Verified Grocy unit id for purchases.'),
+        grocyUnitIdStock: positiveIntSchema().optional().describe('Verified Grocy unit id for stock.'),
       },
     },
     async ({ productRef, grocyUnitIdPurchase, grocyUnitIdStock }) => {

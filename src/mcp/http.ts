@@ -3,6 +3,7 @@ import { WebStandardStreamableHTTPServerTransport } from '@modelcontextprotocol/
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { JSONRPCMessageSchema, isInitializeRequest } from '@modelcontextprotocol/sdk/types.js';
 import type { GrocyMealieSyncMcpServiceOverrides } from './contracts';
+import type { McpProfile } from './profiles';
 import { createGrocyMealieSyncMcpServer } from './server';
 
 type McpTransport = WebStandardStreamableHTTPServerTransport;
@@ -21,6 +22,8 @@ type McpHttpHandlerOptions = {
   sweepIntervalMs?: number;
   now?: () => number;
   sessionIdGenerator?: () => string;
+  /** Tool surface served by this endpoint (default `full`). */
+  profile?: McpProfile;
 };
 
 function createMethodNotAllowedResponse(): Response {
@@ -198,7 +201,7 @@ export function createMcpHttpHandler(
     parsedBody: unknown,
     onReservationConsumed: () => void,
   ): Promise<Response> {
-    const server = createGrocyMealieSyncMcpServer(overrides);
+    const server = createGrocyMealieSyncMcpServer(overrides, { profile: options.profile });
     let initializedSessionId: string | null = null;
 
     const transport = new WebStandardStreamableHTTPServerTransport({

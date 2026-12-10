@@ -197,3 +197,53 @@ export function shopOverview() {
 }
 
 export type ShopOverview = ReturnType<typeof shopOverview>;
+
+const SUMMARY_RECEIPTS = 10;
+const SUMMARY_SHORT_LIST = 20;
+const SUMMARY_LONG_LIST = 50;
+
+/**
+ * The overview without receipt lines, payloads or evidence, and with every
+ * variable list capped (its total in `<name>Count`), for MCP clients with a
+ * small context. The full overview can exceed 500 KB.
+ */
+export function summarizeShopOverview(overview: ShopOverview) {
+  const { receipts, review, recentChecks, effects, discrepancies, exports, lines, openDemand, projectionReview, ...rest } = overview;
+  return {
+    ...rest,
+    exports: exports.slice(0, SUMMARY_LONG_LIST),
+    exportCount: exports.length,
+    lines: lines.slice(0, SUMMARY_LONG_LIST),
+    lineCount: lines.length,
+    openDemand: openDemand.slice(0, SUMMARY_LONG_LIST),
+    openDemandCount: openDemand.length,
+    projectionReview: projectionReview.slice(0, SUMMARY_LONG_LIST),
+    projectionReviewCount: projectionReview.length,
+    effects: effects.slice(0, SUMMARY_SHORT_LIST).map(effect => ({
+      id: effect.id, kind: effect.kind, status: effect.status, attempts: effect.attempts, error: effect.error, updatedAt: effect.updatedAt,
+    })),
+    effectCount: effects.length,
+    discrepancies: discrepancies.slice(0, SUMMARY_SHORT_LIST).map(row => ({
+      id: row.id, kind: row.kind, receiptLineId: row.receiptLineId, lifecycleId: row.lifecycleId, createdAt: row.createdAt,
+    })),
+    discrepancyCount: discrepancies.length,
+    receipts: receipts.slice(0, SUMMARY_RECEIPTS).map(({ lines: receiptLines, ...receipt }) => ({
+      ...receipt,
+      lineCount: receiptLines.length,
+      lineStatuses: receiptLines.reduce<Record<string, number>>((counts, line) => {
+        counts[line.status] = (counts[line.status] ?? 0) + 1;
+        return counts;
+      }, {}),
+    })),
+    receiptCount: receipts.length,
+    review: review.slice(0, SUMMARY_SHORT_LIST).map(line => ({
+      id: line.id, receiptId: line.receiptId, purchasedAt: line.purchasedAt, installationId: line.installationId,
+      retailerProductId: line.retailerProductId, description: line.description, quantity: line.quantity, unit: line.unit,
+      reviewReason: line.reviewReason, mapped: Boolean(line.mapping),
+    })),
+    reviewCount: review.length,
+    recentChecks: recentChecks.slice(0, SUMMARY_SHORT_LIST),
+    recentCheckCount: recentChecks.length,
+    detail: 'summary' as const,
+  };
+}

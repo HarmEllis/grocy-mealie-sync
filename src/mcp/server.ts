@@ -90,6 +90,7 @@ import {
 } from '@/lib/use-cases/conversions/manage';
 import { explainProductState } from '@/lib/use-cases/diagnostics/explain';
 import type { GrocyMealieSyncMcpServiceOverrides, GrocyMealieSyncMcpServices } from './contracts';
+import { applyAssistProfile, captureRegisteredTools, type McpProfile } from './profiles';
 import {
   createHistoryWrappedCatalogServices,
   createHistoryWrappedConversionServices,
@@ -109,7 +110,7 @@ import { registerShoppingResources } from './resources/shopping';
 import { registerUnitResources } from './resources/units';
 import { registerConflictTools } from './tools/conflicts';
 import { registerConversionTools } from './tools/conversions';
-import { registerConversionLibrary } from './tools/conversion-library';
+import { registerConversionLibrary, registerConversionLibraryResources } from './tools/conversion-library';
 import { previewConversionImport, importConversionLibrary } from '@/lib/use-cases/conversions/library';
 import { registerDiagnosticTools } from './tools/diagnostics';
 import { registerHistoryTools } from './tools/history';
@@ -121,9 +122,16 @@ import { registerUnitTools } from './tools/units';
 import { registerShopTools } from './tools/shop';
 import { registerCatalogTools } from './tools/catalog';
 
+export interface GrocyMealieSyncMcpServerOptions {
+  /** Tool surface for this server; one session keeps the profile it started with. */
+  profile?: McpProfile;
+}
+
 export function createGrocyMealieSyncMcpServer(
   overrides: GrocyMealieSyncMcpServiceOverrides = {},
+  options: GrocyMealieSyncMcpServerOptions = {},
 ): McpServer {
+  const profile = options.profile ?? 'full';
   const defaultProductServices = createHistoryWrappedProductServices({
     searchProducts,
     getProductOverview,
@@ -269,20 +277,29 @@ export function createGrocyMealieSyncMcpServer(
     version: packageJson.version,
   });
 
+  const tools = captureRegisteredTools(server);
   registerProductTools(server, services.products);
   registerShoppingTools(server, services.shopping);
   registerInventoryTools(server, services.inventory);
   registerMappingTools(server, services.mappings);
   registerUnitTools(server, services.units);
   registerConversionTools(server, services.conversions);
-  registerConversionLibrary(server, services.conversionLibrary, services.conversions);
+  registerConversionLibrary(server, services.conversionLibrary);
   registerHistoryTools(server, services.history);
   registerShopTools(server);
   registerConflictTools(server, services.conflicts);
   registerDiagnosticTools(server, services.diagnostics);
   registerCatalogTools(server, services.catalog);
+
+  if (profile === 'assist') {
+    // Voice assistants get a small tool set; resources and prompts are left out.
+    applyAssistProfile(server, tools);
+    return server;
+  }
+
   registerCorePrompts(server);
   registerCoreResources(server, services.resources);
+  registerConversionLibraryResources(server, services.conversions);
   registerProductResources(server, services.products);
   registerShoppingResources(server, services.shopping);
   registerInventoryResources(server, services.inventory);

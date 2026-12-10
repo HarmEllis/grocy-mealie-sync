@@ -30,7 +30,7 @@ export type InstallationSettings = z.infer<typeof installationSettingsSchema>;
 export const installationSettingsPatchSchema = z.object({
   listSyncEnabled: z.boolean().optional(),
   receiptsEnabled: z.boolean().optional(),
-  grocyShoppingLocationId: z.number().int().positive().nullable().optional(),
+  grocyShoppingLocationId: z.number().int().min(1, { message: 'Too small: expected number to be >0' }).nullable().optional(),
 }).strict();
 export type InstallationSettingsPatch = z.infer<typeof installationSettingsPatchSchema>;
 

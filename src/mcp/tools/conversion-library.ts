@@ -5,7 +5,7 @@ import type { ConversionLibraryMcpServices, ConversionMcpServices, McpActionResu
 import { ConversionLibraryError } from '@/lib/use-cases/conversions/library';
 import { createJsonResourceContents, createJsonTextContent, createOkResult } from '../helpers';
 
-export function registerConversionLibrary(server: McpServer, services: ConversionLibraryMcpServices, conversions: Pick<ConversionMcpServices, 'listConversions'>) {
+export function registerConversionLibrary(server: McpServer, services: ConversionLibraryMcpServices) {
   server.registerTool('conversions.library.list', {
     title: 'Browse the Shared Conversion Library',
     description: 'Browse verified metric and US customary conversion presets with stable entry IDs and sources. Use preview to resolve your Mealie and Grocy units before importing.',
@@ -52,6 +52,9 @@ export function registerConversionLibrary(server: McpServer, services: Conversio
       return { content: [createJsonTextContent(result)], structuredContent: result, isError: true };
     }
   });
+}
+
+export function registerConversionLibraryResources(server: McpServer, conversions: Pick<ConversionMcpServices, 'listConversions'>) {
   server.registerResource('conversion-library', 'gms://conversions/library', {
     title: 'Shared Conversion Library', description: 'Versioned metric and US customary presets with explicit measurement systems.', mimeType: 'application/json',
   }, async uri => createJsonResourceContents(uri.toString(), getConversionLibrary()));

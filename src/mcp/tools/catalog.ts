@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { CatalogMcpServices } from '../contracts';
+import { positiveIntSchema } from '../schemas';
 import { createJsonTextContent, createOkResult, createSkippedResult, formatCountMessage } from '../helpers';
 
 export function registerCatalogTools(server: McpServer, services: CatalogMcpServices) {
@@ -52,7 +53,7 @@ export function registerCatalogTools(server: McpServer, services: CatalogMcpServ
       title: 'Update Grocy Location',
       description: 'Update an existing Grocy storage location',
       inputSchema: {
-        locationId: z.number().int().positive(),
+        locationId: positiveIntSchema(),
         name: z.string().trim().min(1).optional(),
         description: z.string().trim().min(1).nullable().optional(),
       },
@@ -74,7 +75,7 @@ export function registerCatalogTools(server: McpServer, services: CatalogMcpServ
       title: 'Delete Grocy Location',
       description: 'Delete a Grocy storage location when it is no longer referenced by products or stock entries',
       inputSchema: {
-        locationId: z.number().int().positive(),
+        locationId: positiveIntSchema(),
       },
     },
     async ({ locationId }) => {
@@ -141,7 +142,7 @@ export function registerCatalogTools(server: McpServer, services: CatalogMcpServ
       title: 'Update Grocy Product Group',
       description: 'Update an existing Grocy product group',
       inputSchema: {
-        productGroupId: z.number().int().positive(),
+        productGroupId: positiveIntSchema(),
         name: z.string().trim().min(1).optional(),
         description: z.string().trim().min(1).nullable().optional(),
       },
@@ -163,7 +164,7 @@ export function registerCatalogTools(server: McpServer, services: CatalogMcpServ
       title: 'Delete Grocy Product Group',
       description: 'Delete a Grocy product group when it is no longer assigned to products',
       inputSchema: {
-        productGroupId: z.number().int().positive(),
+        productGroupId: positiveIntSchema(),
       },
     },
     async ({ productGroupId }) => {

@@ -181,7 +181,8 @@ const WORKER_INTERVAL_MS = 60_000;
  * one shared list. Only the oldest one runs list sync; receipts are
  * deduplicated per account anyway.
  */
-function listSyncOwner(installations: PluginInstallation[], candidate: PluginInstallation): boolean {
+/** The oldest installation of a retailer account owns that account's list; the others never write it. */
+export function listSyncOwner(installations: PluginInstallation[], candidate: PluginInstallation): boolean {
   if (!candidate.accountKey || !candidate.providerId) return false;
   const sameAccount = installations
     .filter(other => other.providerId === candidate.providerId && other.accountKey === candidate.accountKey)

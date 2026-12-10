@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { UnitMcpServices } from '../contracts';
+import { positiveIntSchema, positiveNumberSchema } from '../schemas';
 import { createJsonTextContent, createOkResult, createSkippedResult, formatCountMessage } from '../helpers';
 
 export function registerUnitTools(server: McpServer, services: UnitMcpServices) {
@@ -73,7 +74,7 @@ export function registerUnitTools(server: McpServer, services: UnitMcpServices) 
         description: z.string().trim().min(1).nullable().optional(),
         fraction: z.boolean().optional(),
         useAbbreviation: z.boolean().optional(),
-        standardQuantity: z.number().positive().nullable().optional(),
+        standardQuantity: positiveNumberSchema().nullable().optional(),
         standardUnit: z.string().trim().min(1).nullable().optional(),
       },
     },
@@ -122,7 +123,7 @@ export function registerUnitTools(server: McpServer, services: UnitMcpServices) 
       title: 'Update Grocy Unit',
       description: 'Update Grocy unit metadata such as name, plural name, and plural forms',
       inputSchema: {
-        grocyUnitId: z.number().int().positive(),
+        grocyUnitId: positiveIntSchema(),
         name: z.string().trim().min(1).optional(),
         pluralName: z.string().trim().min(1).nullable().optional(),
         pluralForms: z.array(z.string().trim().min(1)).optional(),
@@ -152,7 +153,7 @@ export function registerUnitTools(server: McpServer, services: UnitMcpServices) 
       title: 'Delete Grocy Unit',
       description: 'Delete one Grocy unit when it is no longer referenced by mappings, products, or conversions',
       inputSchema: {
-        grocyUnitId: z.number().int().positive(),
+        grocyUnitId: positiveIntSchema(),
       },
     },
     async ({ grocyUnitId }) => {
@@ -178,7 +179,7 @@ export function registerUnitTools(server: McpServer, services: UnitMcpServices) 
       description: 'Compare one Mealie unit against one Grocy unit',
       inputSchema: {
         mealieUnitId: z.string().trim().min(1),
-        grocyUnitId: z.number().int().positive(),
+        grocyUnitId: positiveIntSchema(),
       },
     },
     async ({ mealieUnitId, grocyUnitId }) => {
@@ -222,7 +223,7 @@ export function registerUnitTools(server: McpServer, services: UnitMcpServices) 
         abbreviation: z.string().trim().min(1).optional(),
         pluralAbbreviation: z.string().trim().min(1).nullable().optional(),
         aliases: z.array(z.string().trim().min(1)).optional(),
-        standardQuantity: z.number().positive().nullable().optional(),
+        standardQuantity: positiveNumberSchema().nullable().optional(),
         standardUnit: z.string().trim().min(1).nullable().optional(),
       },
     },

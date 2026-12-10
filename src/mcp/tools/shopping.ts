@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ShoppingMcpServices } from '../contracts';
+import { positiveNumberSchema } from '../schemas';
 import { createJsonTextContent, createOkResult, createSkippedResult, formatCountMessage } from '../helpers';
 
 export function registerShoppingTools(server: McpServer, services: ShoppingMcpServices) {
@@ -68,7 +69,7 @@ export function registerShoppingTools(server: McpServer, services: ShoppingMcpSe
           .describe('Direct Mealie food id. Provide either foodId or query, not both.'),
         query: z.string().trim().min(1).optional()
           .describe('Product name to resolve. Leading words are moved to the note when only a suffix matches.'),
-        quantity: z.number().positive().optional(),
+        quantity: positiveNumberSchema().optional(),
         unitId: z.string().trim().min(1).nullable().optional(),
         note: z.string().trim().min(1).nullable().optional(),
         mergeIfExists: z.boolean().optional(),
