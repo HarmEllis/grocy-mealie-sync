@@ -246,6 +246,31 @@ For v1, stateless Streamable HTTP with JSON response mode is sufficient because 
 
 If later capabilities need notifications, resumability, or long-running sessions, the transport can be extended to full stateful Streamable HTTP without changing the high-level MCP surface.
 
+### Profiles
+
+The endpoint path selects a tool profile. A session keeps the profile it was initialized with.
+
+| Endpoint | Profile | Surface |
+|---|---|---|
+| `/api/mcp` | `full` | every tool, resource and prompt, for clients such as Claude Code and Codex |
+| `/api/mcp/assist` | `assist` | 15 daily-use tools plus `tools.search` and `tools.call`; no resources or prompts |
+
+The `assist` profile is for voice and chat assistants on local models, such as a Home Assistant Assist pipeline. It exposes these tools directly, with descriptions written for spoken requests:
+
+- shopping list: `shopping.list_items`, `shopping.add_item`, `shopping.remove_item`, `shopping.set_checked`, `shopping.update_quantity`
+- stock: `inventory.get_stock`, `inventory.add_stock`, `inventory.consume_stock`, `inventory.list_low_stock`
+- products: `products.search`, `products.get_overview`, `products.check_duplicates`, `products.create_in_both`
+- linking: `mappings.suggest_products`, `mappings.upsert_product`
+
+Every other tool stays reachable through two meta tools:
+
+- `tools.search` (`query`, optional `limit`) returns matching hidden tools with their name, description, annotations and JSON input schema. A query that equals a tool name exactly ranks that tool first; the rest are ranked by how many query words occur in the name, title or description.
+- `tools.call` (`name`, optional `arguments` object) runs a hidden tool with the same input validation, error text, handler, history recording and output validation as a direct call on `/api/mcp`. Tools that the profile exposes directly, and unknown names, return an error.
+
+### Schema compatibility
+
+Published tool schemas contain no `exclusiveMinimum` or `exclusiveMaximum`. Home Assistant re-renders MCP schemas as OpenAPI 3.0 (`"exclusiveMinimum": true`), and strict-grammar backends such as vLLM with xgrammar then reject the whole request. Integer ids use `minimum: 1`; other values that must be greater than 0 publish `minimum: 0` and keep rejecting 0 at validation time. A test fails when an exclusive bound appears in any published schema.
+
 ## Resources
 
 Resources should cover stable read-heavy operational context.

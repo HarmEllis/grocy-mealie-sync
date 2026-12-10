@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { MappingMcpServices } from '../contracts';
 import { createJsonTextContent, createOkResult, formatCountMessage } from '../helpers';
-import { verifiedGrocyUnitIdSchema } from '../schemas';
+import { positiveIntSchema, verifiedGrocyUnitIdSchema } from '../schemas';
 
 export function registerMappingTools(server: McpServer, services: MappingMcpServices) {
   server.registerTool(
@@ -114,12 +114,12 @@ export function registerMappingTools(server: McpServer, services: MappingMcpServ
     'mappings.upsert_product',
     {
       title: 'Upsert Product Mapping',
-      description: 'Create or update one product mapping between Mealie and Grocy',
+      description: 'Create or update one product mapping between Mealie and Grocy. Renames the Grocy product to the Mealie food name. Omit grocyUnitId to keep the current unit link when both the Mealie food and the Grocy product stay the same (otherwise it is dropped), pass a Grocy unit id that has a unit mapping to replace it, or pass null to reset it to automatic unit selection (product sync may fill it again from the Grocy purchase or stock unit).',
       inputSchema: {
         mappingId: z.string().trim().min(1).optional(),
         mealieFoodId: z.string().trim().min(1),
-        grocyProductId: z.number().int().positive(),
-        grocyUnitId: verifiedGrocyUnitIdSchema.optional(),
+        grocyProductId: positiveIntSchema(),
+        grocyUnitId: verifiedGrocyUnitIdSchema.nullable().optional(),
       },
     },
     async ({ mappingId, mealieFoodId, grocyProductId, grocyUnitId }) => {
@@ -166,7 +166,7 @@ export function registerMappingTools(server: McpServer, services: MappingMcpServ
       inputSchema: {
         mappingId: z.string().trim().min(1).optional(),
         mealieUnitId: z.string().trim().min(1),
-        grocyUnitId: z.number().int().positive(),
+        grocyUnitId: positiveIntSchema(),
       },
     },
     async ({ mappingId, mealieUnitId, grocyUnitId }) => {

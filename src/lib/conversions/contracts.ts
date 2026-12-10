@@ -12,7 +12,7 @@ export const importSelectionSchema = z.object({
   createMissingUnits: z.boolean().default(false),
   bindings: z.record(z.string().max(80), z.object({
     mealieUnitId: z.string().min(1).max(80).optional(),
-    grocyUnitId: z.number().int().positive().optional(),
+    grocyUnitId: z.number().int().min(1, { message: 'Too small: expected number to be >0' }).optional(),
     createMealie: z.boolean().optional(),
     createGrocy: z.boolean().optional(),
     name: z.string().trim().min(1).max(100).optional(),

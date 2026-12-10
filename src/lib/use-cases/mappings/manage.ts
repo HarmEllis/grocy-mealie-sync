@@ -278,9 +278,32 @@ export async function upsertProductMapping(
       throw new Error(formatProductMappingConflictMessage(conflict, params.grocyProductId));
     }
 
-    const unitMappingId = params.grocyUnitId
-      ? unitMappings.find(mapping => mapping.grocyUnitId === params.grocyUnitId)?.id ?? null
-      : null;
+    // An explicit id must still exist; otherwise the rename below would run without a saved link.
+    if (params.mappingId && !existingMappings.some(mapping => mapping.id === params.mappingId)) {
+      throw new Error(`Product mapping ${params.mappingId} was not found. Omit mappingId to create or update the mapping for this Mealie food.`);
+    }
+    // The Mealie food may only be linked once; saving would fail after the rename otherwise.
+    const foodOwner = existingMappings.find(mapping => mapping.mealieFoodId === params.mealieFoodId);
+    if (params.mappingId && foodOwner && foodOwner.id !== params.mappingId) {
+      throw new Error(`Mealie food "${foodOwner.mealieFoodName}" is already mapped to Grocy product "${foodOwner.grocyProductName}" (#${foodOwner.grocyProductId}) in mapping ${foodOwner.id}.`);
+    }
+    const existingMapping = getExistingProductMappingForMealieId(existingMappings, params.mealieFoodId, params.mappingId);
+
+    // Validated before any write, so a refused unit leaves the name and link untouched.
+    let unitMappingId: string | null;
+    if (params.grocyUnitId === null) {
+      unitMappingId = null; // Explicit clear.
+    } else if (params.grocyUnitId !== undefined) {
+      const unitMapping = unitMappings.find(mapping => mapping.grocyUnitId === params.grocyUnitId);
+      if (!unitMapping) {
+        throw new Error(`Grocy unit #${params.grocyUnitId} has no Mealie unit mapping. Map the unit first, omit grocyUnitId to keep the current unit link when the Mealie food and Grocy product stay the same, or pass null to reset it to automatic unit selection.`);
+      }
+      unitMappingId = unitMapping.id;
+    } else {
+      // Keep the current unit link for the same Grocy product while its unit mapping still exists.
+      const current = existingMapping?.grocyProductId === params.grocyProductId ? existingMapping.unitMappingId : null;
+      unitMappingId = current && unitMappings.some(mapping => mapping.id === current) ? current : null;
+    }
 
     let grocyProductName = grocyProduct.name || 'Unknown';
     let renamedGrocyProduct = false;
@@ -291,7 +314,6 @@ export async function upsertProductMapping(
       renamedGrocyProduct = true;
     }
 
-    const existingMapping = getExistingProductMappingForMealieId(existingMappings, params.mealieFoodId, params.mappingId);
     const mappingId = await deps.upsertStoredProductMapping({
       mappingId: params.mappingId ?? existingMapping?.id,
       mealieFoodId: params.mealieFoodId,

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { ConversionMcpServices } from '../contracts';
+import { positiveIntSchema, positiveNumberSchema } from '../schemas';
 import { createJsonTextContent, createOkResult, createSkippedResult } from '../helpers';
 
 export function registerConversionTools(server: McpServer, services: ConversionMcpServices) {
@@ -28,10 +29,10 @@ export function registerConversionTools(server: McpServer, services: ConversionM
       title: 'Create Unit Conversion',
       description: 'Create a Grocy unit conversion between two quantity units. Supports both global conversions (all products) and product-specific overrides. Checks for existing from→to and reverse to→from conversions before creating.',
       inputSchema: {
-        fromGrocyUnitId: z.number().int().positive().describe('Source quantity unit ID'),
-        toGrocyUnitId: z.number().int().positive().describe('Target quantity unit ID'),
-        factor: z.number().positive().describe('Conversion factor: amount_in_to = amount_in_from * factor'),
-        grocyProductId: z.number().int().positive().nullable().optional().describe('Product ID for product-specific conversion (null = global)'),
+        fromGrocyUnitId: positiveIntSchema().describe('Source quantity unit ID'),
+        toGrocyUnitId: positiveIntSchema().describe('Target quantity unit ID'),
+        factor: positiveNumberSchema().describe('Conversion factor: amount_in_to = amount_in_from * factor'),
+        grocyProductId: positiveIntSchema().nullable().optional().describe('Product ID for product-specific conversion (null = global)'),
       },
     },
     async ({ fromGrocyUnitId, toGrocyUnitId, factor, grocyProductId }) => {
@@ -67,7 +68,7 @@ export function registerConversionTools(server: McpServer, services: ConversionM
       title: 'Delete Unit Conversion',
       description: 'Delete a Grocy unit conversion by its ID. Use this to remove conversions after changing product units.',
       inputSchema: {
-        conversionId: z.number().int().positive().describe('ID of the unit conversion to delete'),
+        conversionId: positiveIntSchema().describe('ID of the unit conversion to delete'),
       },
     },
     async ({ conversionId }) => {

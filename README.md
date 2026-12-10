@@ -77,7 +77,7 @@ Authentication and optional integration settings:
 - `DEVICE_API_TOKENS=...` comma-separated tokens for hardware devices (such as [grocy-mealie-scanner](https://github.com/HarmEllis/grocy-mealie-scanner)); these tokens only grant access to the device API under `/api/device/*`
 - `MCP_ENABLED=true` to enable the MCP endpoint at `/api/mcp` (default: disabled)
 - `MCP_SESSION_TTL_MS=900000` to control MCP session inactivity expiry in milliseconds (default: 15 minutes, min: 60000, max: 86400000)
-- `MCP_MAX_SESSIONS=100` to cap concurrent in-memory MCP sessions (default: 100, min: 1, max: 1000)
+- `MCP_MAX_SESSIONS=100` to cap concurrent in-memory MCP sessions per endpoint (default: 100, min: 1, max: 1000); `/api/mcp` and `/api/mcp/assist` each keep their own sessions, so together they can hold twice this number
 
 If `AUTH_ENABLED` is unset, auth turns on automatically when `AUTH_SECRET` is set. Set `AUTH_ENABLED=false` to disable auth explicitly.
 
@@ -503,6 +503,19 @@ http://localhost:3000/api/mcp
 
 Use the same app URL when running in Docker or on a remote server.
 
+For voice and chat assistants, such as a Home Assistant Assist pipeline on a
+local model, use the smaller `assist` endpoint instead:
+
+```text
+http://localhost:3000/api/mcp/assist
+```
+
+It exposes 15 daily-use tools for the shopping list, stock, new products and
+Grocy-Mealie linking, plus `tools.search` and `tools.call` to reach every other
+tool. That keeps the prompt small (about 2,500 tokens instead of about 17,000)
+and improves tool selection. `/api/mcp` keeps the full set. See
+[`docs/MCP-SPEC.md`](docs/MCP-SPEC.md#profiles) for the details.
+
 On startup, the app logs whether the MCP server is enabled or disabled.
 
 The MCP endpoint uses Streamable HTTP sessions:
@@ -510,6 +523,7 @@ The MCP endpoint uses Streamable HTTP sessions:
 - create a session with an `initialize` `POST` request (response includes `mcp-session-id`)
 - reuse that session ID on subsequent `POST`, `GET`, and `DELETE` requests
 - sessions are kept in memory and expire after inactivity (`MCP_SESSION_TTL_MS`)
+- each endpoint keeps its own sessions and its own `MCP_MAX_SESSIONS` limit; a session ID from `/api/mcp` is not valid on `/api/mcp/assist` and the reverse
 - `DELETE` closes a session immediately
 
 Operational notes:

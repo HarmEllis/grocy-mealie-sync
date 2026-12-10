@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import type { InventoryMcpServices } from '../contracts';
 import { createJsonTextContent, createOkResult, formatCountMessage } from '../helpers';
-import { productRefSchema } from '../schemas';
+import { positiveIntSchema, positiveNumberSchema, productRefSchema } from '../schemas';
 
 export function registerInventoryTools(server: McpServer, services: InventoryMcpServices) {
   server.registerTool(
@@ -54,7 +54,7 @@ export function registerInventoryTools(server: McpServer, services: InventoryMcp
       title: 'Get Inventory Entry',
       description: 'Load one Grocy stock entry by its entry id',
       inputSchema: {
-        entryId: z.number().int().positive(),
+        entryId: positiveIntSchema(),
       },
     },
     async ({ entryId }) => {
@@ -74,7 +74,7 @@ export function registerInventoryTools(server: McpServer, services: InventoryMcp
       title: 'Delete Inventory Entry',
       description: 'Delete a single Grocy stock entry by consuming it. Only works for entries with integer amounts; targeted deletion of fractional entries is not supported.',
       inputSchema: {
-        entryId: z.number().int().positive(),
+        entryId: positiveIntSchema(),
       },
     },
     async ({ entryId }) => {
@@ -116,7 +116,7 @@ export function registerInventoryTools(server: McpServer, services: InventoryMcp
       description: 'Add stock to a Grocy product by amount, with optional best-before date, note, and opened amount. Use inventory.create_entry when you need entry-level fields such as purchased date or location.',
       inputSchema: {
         productRef: productRefSchema,
-        amount: z.number().positive(),
+        amount: positiveNumberSchema(),
         openedAmount: z.number().min(0).optional(),
         bestBeforeDate: z.string().trim().min(1).nullable().optional(),
         note: z.string().trim().min(1).nullable().optional(),
@@ -140,7 +140,7 @@ export function registerInventoryTools(server: McpServer, services: InventoryMcp
       description: 'Remove stock from a Grocy product by amount because it was used or consumed. Use inventory.delete_entry when you need to remove one specific stock entry.',
       inputSchema: {
         productRef: productRefSchema,
-        amount: z.number().positive(),
+        amount: positiveNumberSchema(),
         spoiled: z.boolean().optional(),
         exactAmount: z.boolean().optional(),
       },
@@ -187,7 +187,7 @@ export function registerInventoryTools(server: McpServer, services: InventoryMcp
       description: 'Mark an amount of Grocy stock as opened',
       inputSchema: {
         productRef: productRefSchema,
-        amount: z.number().positive().optional(),
+        amount: positiveNumberSchema().optional(),
       },
     },
     async ({ productRef, amount = 1 }) => {
@@ -208,10 +208,10 @@ export function registerInventoryTools(server: McpServer, services: InventoryMcp
       description: 'Create new stock entries in Grocy with full field support including purchased date, location, and open state. Returns the created entries.',
       inputSchema: {
         productRef: productRefSchema,
-        amount: z.number().positive(),
+        amount: positiveNumberSchema(),
         bestBeforeDate: z.string().trim().min(1).nullable().optional(),
         purchasedDate: z.string().trim().min(1).optional(),
-        locationId: z.number().int().positive().optional(),
+        locationId: positiveIntSchema().optional(),
         open: z.boolean().optional(),
         note: z.string().trim().min(1).nullable().optional(),
       },
@@ -243,13 +243,13 @@ export function registerInventoryTools(server: McpServer, services: InventoryMcp
       title: 'Update Inventory Entry',
       description: 'Update an existing Grocy stock entry after inspecting it with inventory.list_entries or inventory.get_entry. Editable fields are amount, best-before date (or null to clear it), price, open flag, location id, shopping location id, and purchased date.',
       inputSchema: {
-        entryId: z.number().int().positive(),
-        amount: z.number().positive().optional(),
+        entryId: positiveIntSchema(),
+        amount: positiveNumberSchema().optional(),
         bestBeforeDate: z.string().trim().min(1).nullable().optional(),
         price: z.number().min(0).optional(),
         open: z.boolean().optional(),
-        locationId: z.number().int().positive().optional(),
-        shoppingLocationId: z.number().int().positive().optional(),
+        locationId: positiveIntSchema().optional(),
+        shoppingLocationId: positiveIntSchema().optional(),
         purchasedDate: z.string().trim().min(1).optional(),
       },
     },
