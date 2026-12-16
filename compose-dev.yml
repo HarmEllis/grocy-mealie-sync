@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
   postgres:
     container_name: postgres
-    image: postgres:15@sha256:32016c79bea24c14917660106bc23a03341d94b9983aeb41f4130b4f3fbd6dd0
+    image: postgres:15@sha256:02a881146a11991876f2cdabee286fab4bacdea14250daab39a0da1aa8462ae1
     restart: always
     volumes:
       - mealie-pgdata:/var/lib/postgresql/data
